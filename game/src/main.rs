@@ -54,7 +54,7 @@ use daggerfall::exe::Image;
 use daggerfall::machine::Machine;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopBuilder};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
@@ -827,6 +827,42 @@ fn options(opt: &dyn Fn(&str) -> Option<String>) -> Options {
         start.clock = Some(0x7_E900 + day * 0x5A0 + p.next().flatten().unwrap_or(0x2D0).min(0x59F));
     }
     Options { creation, name: opt("--name").unwrap_or_default(), sound, fixes, terrain, ..start }
+}
+
+/// The Android entry: the system's NativeActivity calls `android_main`
+/// with the app; the window runs over the same `App` the desktop `main`
+/// runs (no engine: the smoke shows the window and takes its input).
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+fn android_main(app: winit::platform::android::activity::AndroidApp) {
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    let link: Link = Arc::new(Mutex::new(Shared {
+        input: Input::default(),
+        frame: Box::new([0; W * H]),
+        pal: None,
+        shown: 0,
+        stopped: false,
+        last: None,
+        taken: 0,
+        wake: None,
+        scene: None,
+    }));
+    let el = EventLoopBuilder::new().with_android_app(app).build().expect("event loop");
+    link.lock().unwrap().wake = Some(el.create_proxy());
+    let mut app = App {
+        link,
+        pal: [0; 256],
+        window: None,
+        surface: None,
+        gpu: None,
+        use_gpu: false,
+        next: Instant::now(),
+        drawn: 0,
+        frame: Box::new([0; W * H]),
+        size: (0, 0),
+        cols: Vec::new(),
+    };
+    el.run_app(&mut app).expect("run");
 }
 
 fn main() {

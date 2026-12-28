@@ -7,7 +7,7 @@ description = "The Daggerfall port's front end: the game played in a window over
 
 [dependencies]
 daggerfall = { path = ".." }
-winit = "0.30"
+winit = { version = "0.30", features = ["android-native-activity"] }
 softbuffer = "0.4"
 # the modern renderer (gpu.rs)
 wgpu = "24"
@@ -23,3 +23,10 @@ audio = ["dep:nuked-opl3"]
 [[bin]]
 name = "daggerfall"
 path = "src/main.rs"
+
+# The Android build: the same front end as a cdylib (libdaggerfall_game.so)
+# whose android_main the system's NativeActivity loads
+[lib]
+name = "daggerfall_game"
+path = "src/main.rs"
+crate-type = ["cdylib"]
